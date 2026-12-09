@@ -2,7 +2,7 @@ from pathlib import Path
 import sys
 from argparse import ArgumentParser
 from typing import NoReturn, TextIO
-from ._core import convert_sprite, extract_data, decompress_lua
+from ._core import convert_flags_py, convert_sprite, extract_data, decompress_lua, extract_flags, extract_map
 
 
 def run(stdin: TextIO) -> int:
@@ -36,6 +36,11 @@ def run(stdin: TextIO) -> int:
     (out / 'code.lua').write_text(lua)
     with (out / 'sprites.png').open('wb') as stream:
         convert_sprite(data, stream)
+    (out / 'data.bin').write_bytes(data)
+    (out / 'map.bin').write_bytes(extract_map(data))
+    (out / 'flags.bin').write_bytes(extract_flags(data))
+    with (out / 'flags.py').open('w') as stream:
+        convert_flags_py(data, stream)
 
     return 0
 

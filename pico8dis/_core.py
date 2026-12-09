@@ -1,7 +1,7 @@
 
 from dataclasses import dataclass
 import struct
-from typing import BinaryIO
+from typing import BinaryIO, TextIO
 import zlib
 
 
@@ -16,19 +16,56 @@ def extract_data(js: str) -> bytes:
 
 def convert_sprite(data: bytes, out: BinaryIO) -> None:
     palette = bytes.fromhex('0000001d2b537e2553008751ab52365f574fc2c3c7fff1e8ff004dffa300ffec2700e43629adff83769cff77a8ffccaa')
-    pixels = bytes((data[y*64+x//2] >> (4*(x % 2))) & 15 for y in range(128) for x in range(128))
     out.write(b'\x89PNG\r\n\x1a\n')
     out.write(png_chunk(b'IHDR', struct.pack('>IIBBBBB', 128, 128, 8, 3, 0, 0, 0)))
     out.write(png_chunk(b'PLTE', palette))
+    pixels = get_sprite_pixels(data)
     pixels = b''.join(b'\0' + pixels[y*128:(y+1)*128] for y in range(128))
     out.write(png_chunk(b'IDAT', zlib.compress(pixels)))
     out.write(png_chunk(b'IEND', b''))
+
+
+def get_sprite_pixels(data: bytes) -> bytes:
+    pixel_arr = bytearray()
+    for y in range(128):
+        for x in range(128):
+            pixel = (data[y*64+x//2] >> (4*(x % 2))) & 0xf
+            pixel_arr.append(pixel)
+    return bytes(pixel_arr)
 
 
 def png_chunk(tag: bytes, data: bytes) -> bytes:
     prefix = struct.pack('>I', len(data))
     suffix = struct.pack('>I', zlib.crc32(tag+data) & 0xffffffff)
     return prefix + tag + data + suffix
+
+
+def extract_flags(data: bytes) -> bytes:
+    assert len(data) == 0x8000
+    return data[0x3000:0x30ff+1]
+
+
+def convert_flags_py(data: bytes, out: TextIO):
+    assert len(data) == 0x8000
+    flags = data[0x3000:0x30ff+1]
+    out.write('FLAGS = [\n    ')
+    for i, flag in enumerate(flags):
+        if i % 16 == 0:
+            out.write(f'# {i}-{i+15}\n    ')
+        b = bin(flag)[2:].rjust(8, "0")
+        b = b[:4] + '_' + b[4:]
+        out.write(f'0b{b},')
+        if i % 8 == 7:
+            out.write('\n    ')
+        else:
+            out.write(' ')
+    out.write('\n]\n')
+    return out
+
+
+def extract_map(data: bytes) -> bytes:
+    assert len(data) == 0x8000
+    return data[0x2000:0x2fff]
 
 
 def decompress_lua(data: bytes) -> str:
