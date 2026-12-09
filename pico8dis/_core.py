@@ -25,6 +25,31 @@ def convert_sprite(data: bytes, out: BinaryIO) -> None:
     out.write(png_chunk(b'IEND', b''))
 
 
+def convert_map(data: bytes, out: BinaryIO) -> None:
+    COLS = 128  # Tiles per row (horizontally).
+    ROWS = 64  # Tiles per column (vertically).
+
+    palette = bytes.fromhex('0000001d2b537e2553008751ab52365f574fc2c3c7fff1e8ff004dffa300ffec2700e43629adff83769cff77a8ffccaa')
+    out.write(b'\x89PNG\r\n\x1a\n')
+    out.write(png_chunk(b'IHDR', struct.pack('>IIBBBBB', COLS*8, ROWS*8, 8, 3, 0, 0, 0)))
+    out.write(png_chunk(b'PLTE', palette))
+
+    map_pixels = bytearray()
+    sprite_pixels = get_sprite_pixels(data)
+    map_data = extract_map(data)
+    for row in range(ROWS):
+        tiles = map_data[row*COLS:(row+1)*COLS]
+        for pixel_y in range(8):
+            map_pixels.append(0)  # PNG scanline filter: None.
+            for tile in tiles:
+                sprite_y, sprite_x = divmod(tile, 16)
+                start = (sprite_y*8 + pixel_y)*128 + sprite_x*8
+                map_pixels.extend(sprite_pixels[start:start+8])
+
+    out.write(png_chunk(b'IDAT', zlib.compress(map_pixels)))
+    out.write(png_chunk(b'IEND', b''))
+
+
 def get_sprite_pixels(data: bytes) -> bytes:
     pixel_arr = bytearray()
     for y in range(128):
