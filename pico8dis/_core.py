@@ -18,12 +18,24 @@ def extract_data(js: str) -> bytes:
     return data
 
 
-def convert_sprite(data: bytes, out: BinaryIO) -> None:
+def convert_sprite(data: bytes, out: BinaryIO, flag: int | None = None) -> None:
     palette = bytes.fromhex('0000001d2b537e2553008751ab52365f574fc2c3c7fff1e8ff004dffa300ffec2700e43629adff83769cff77a8ffccaa')
     out.write(b'\x89PNG\r\n\x1a\n')
     out.write(png_chunk(b'IHDR', struct.pack('>IIBBBBB', 128, 128, 8, 3, 0, 0, 0)))
     out.write(png_chunk(b'PLTE', palette))
     pixels = get_sprite_pixels(data)
+
+    if flag is not None:
+        pixels_arr = bytearray(pixels)
+        mask = 1 << flag
+        flags = extract_flags(data)
+        for y in range(128):
+            for x in range(128):
+                tile_id = y//8*16 + x//8
+                if flags[tile_id] & mask == 0:
+                    pixels_arr[y*128+x] = 0
+        pixels = bytes(pixels_arr)
+
     pixels = b''.join(b'\0' + pixels[y*128:(y+1)*128] for y in range(128))
     out.write(png_chunk(b'IDAT', zlib.compress(pixels)))
     out.write(png_chunk(b'IEND', b''))

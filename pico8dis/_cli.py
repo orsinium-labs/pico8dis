@@ -38,6 +38,9 @@ def run(stdin: TextIO) -> int:
 
     with (out / 'sprites.png').open('wb') as stream:
         core.convert_sprite(data, stream)
+    for flag in range(8):
+        with (out / f'flag-{flag}.png').open('wb') as stream:
+            core.convert_sprite(data, stream, flag=flag)
 
     (out / 'data.bin').write_bytes(data)
     (out / 'flags.bin').write_bytes(core.extract_flags(data))
