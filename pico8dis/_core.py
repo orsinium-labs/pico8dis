@@ -3,6 +3,10 @@ from dataclasses import dataclass
 import struct
 from typing import BinaryIO, TextIO
 import zlib
+from pathlib import Path
+
+
+ROOT = Path(__file__).parent
 
 
 def extract_data(js: str) -> bytes:
@@ -25,9 +29,9 @@ def convert_sprite(data: bytes, out: BinaryIO) -> None:
     out.write(png_chunk(b'IEND', b''))
 
 
-def convert_map(data: bytes, out: BinaryIO) -> None:
+def convert_map_png(data: bytes, out: BinaryIO) -> None:
     COLS = 128  # Tiles per row (horizontally).
-    ROWS = 64  # Tiles per column (vertically).
+    ROWS = 32  # Tiles per column (vertically).
 
     palette = bytes.fromhex('0000001d2b537e2553008751ab52365f574fc2c3c7fff1e8ff004dffa300ffec2700e43629adff83769cff77a8ffccaa')
     out.write(b'\x89PNG\r\n\x1a\n')
@@ -65,6 +69,18 @@ def png_chunk(tag: bytes, data: bytes) -> bytes:
     return prefix + tag + data + suffix
 
 
+def extract_map_tiled(data: bytes) -> str:
+    map_data = extract_map(data)
+    out = ''
+    for i, b in enumerate(map_data):
+        if i != 0:
+            out += ','
+        if i % 128 == 0:
+            out += '\n      '
+        out += f'{int(b)+1}'
+    return (ROOT / 'map_template.xml').read_text().format(pixels=out)
+
+
 def extract_flags(data: bytes) -> bytes:
     assert len(data) == 0x8000
     return data[0x3000:0x30ff+1]
@@ -72,7 +88,7 @@ def extract_flags(data: bytes) -> bytes:
 
 def convert_flags_py(data: bytes, out: TextIO):
     assert len(data) == 0x8000
-    flags = data[0x3000:0x30ff+1]
+    flags = data[0x3000:0x3100]
     out.write('FLAGS = [\n    ')
     for i, flag in enumerate(flags):
         if i % 16 == 0:
@@ -90,7 +106,7 @@ def convert_flags_py(data: bytes, out: TextIO):
 
 def extract_map(data: bytes) -> bytes:
     assert len(data) == 0x8000
-    return data[0x2000:0x2fff]
+    return data[0x2000:0x3000]
 
 
 def decompress_lua(data: bytes) -> str:

@@ -2,7 +2,7 @@ from pathlib import Path
 import sys
 from argparse import ArgumentParser
 from typing import NoReturn, TextIO
-from ._core import convert_flags_py, convert_map, convert_sprite, extract_data, decompress_lua, extract_flags, extract_map
+from . import _core as core
 
 
 def run(stdin: TextIO) -> int:
@@ -13,7 +13,7 @@ def run(stdin: TextIO) -> int:
 
     js = stdin.read()
     if '_cartdat' in js:
-        data = extract_data(js)
+        data = core.extract_data(js)
     else:
         data = js.encode(encoding='utf8')
 
@@ -22,27 +22,34 @@ def run(stdin: TextIO) -> int:
         out.write_bytes(data)
         return 0
     if out.suffix == '.lua':
-        lua = decompress_lua(data)
+        lua = core.decompress_lua(data)
         out.write_text(lua)
         return 0
     if out.suffix == '.png':
         with out.open('wb') as stream:
-            convert_sprite(data, stream)
+            core.convert_sprite(data, stream)
         return 0
 
     # A directory path is given; extract all game components.
     out.mkdir(exist_ok=True)
-    lua = decompress_lua(data)
+
+    lua = core.decompress_lua(data)
     (out / 'code.lua').write_text(lua)
+
     with (out / 'sprites.png').open('wb') as stream:
-        convert_sprite(data, stream)
-    with (out / 'map.png').open('wb') as stream:
-        convert_map(data, stream)
+        core.convert_sprite(data, stream)
+
     (out / 'data.bin').write_bytes(data)
-    (out / 'map.bin').write_bytes(extract_map(data))
-    (out / 'flags.bin').write_bytes(extract_flags(data))
+    (out / 'flags.bin').write_bytes(core.extract_flags(data))
     with (out / 'flags.py').open('w') as stream:
-        convert_flags_py(data, stream)
+        core.convert_flags_py(data, stream)
+
+    with (out / 'map.png').open('wb') as stream:
+        core.convert_map_png(data, stream)
+    (out / 'map.tiled-project').write_text((core.ROOT / 'project_template.json').read_text())
+    (out / 'sprites.tsx').write_text((core.ROOT / 'sprites_template.xml').read_text())
+    (out / 'map.tmx').write_text(core.extract_map_tiled(data))
+    (out / 'map.bin').write_bytes(core.extract_map(data))
 
     return 0
 
